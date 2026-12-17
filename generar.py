@@ -58,6 +58,8 @@ def malla_primitiva(op, **kw):
 def dado(x, y, valor):
     cubo = objeto(malla_primitiva(bpy.ops.mesh.primitive_cube_add, size=LADO),
                   material([random.uniform(0.4, 1) for _ in range(3)]))
+    borde = cubo.modifiers.new("borde", "BEVEL")
+    borde.width, borde.segments = 0.06, 4
     punto = malla_primitiva(bpy.ops.mesh.primitive_uv_sphere_add, radius=LADO * 0.09)
     negro = material((0.01, 0.01, 0.01))
     for cara, (normal, _) in CARAS.items():
@@ -94,7 +96,9 @@ for i in range(N_FOTOS):
            material([random.uniform(0.02, 0.5) for _ in range(3)]))
 
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
-    cam.location = (0, 0, 10)
+    ax, ay = random.uniform(-0.4, 0.4), random.uniform(-0.4, 0.4)
+    cam.location = Vector((math.tan(ax), math.tan(ay), 1)).normalized() * random.uniform(10.5, 12)
+    cam.rotation_euler = (-cam.location).to_track_quat("-Z", "Y").to_euler()
     sol = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
     sol.data.energy = random.uniform(1.5, 4)
     sol.rotation_euler = (random.uniform(-0.8, 0.8), random.uniform(-0.8, 0.8), 0)
