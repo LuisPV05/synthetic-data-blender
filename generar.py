@@ -7,7 +7,7 @@ import bpy
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
-N_FOTOS = 10
+N_FOTOS = 1000
 LADO = 0.6
 OUT = Path(__file__).resolve().parent / "output"
 
@@ -116,6 +116,13 @@ for i in range(N_FOTOS):
 
     escena.render.engine = "CYCLES"
     escena.cycles.samples = 32
+    gpu = bpy.context.preferences.addons["cycles"].preferences
+    gpu.compute_device_type = "OPTIX"
+    gpu.get_devices()
+    for d in gpu.devices:
+        d.use = d.type == "OPTIX"
+    assert any(d.use for d in gpu.devices), "no hay grafica OPTIX"
+    escena.cycles.device = "GPU"
     escena.render.resolution_x = escena.render.resolution_y = 640
     escena.render.filepath = str(OUT / "images" / f"{i:05d}.png")
 
