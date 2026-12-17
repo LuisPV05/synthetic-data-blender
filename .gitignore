@@ -225,3 +225,8 @@ __marimo__/
 # renders y backups
 output/
 *.blend1
+
+# entrenamiento
+runs/
+*.pt
+.venv/
