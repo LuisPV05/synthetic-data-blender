@@ -168,8 +168,9 @@ while hechas < N_FOTOS and intentos < N_FOTOS * 5:
     elev = math.radians(random.uniform(25, 45) if random.random() < 0.4 else random.uniform(45, 88))
     azim = random.uniform(0, 2 * math.pi)
     centro = Vector((0, 0, 0.3))
+    dist = random.uniform(3.5, 10) if random.random() < 0.8 else random.uniform(10, 12)  # cerca = dado grande
     cam.location = centro + Vector((math.cos(elev) * math.cos(azim), math.cos(elev) * math.sin(azim),
-                                    math.sin(elev))) * random.uniform(9.5, 12)
+                                    math.sin(elev))) * dist
     cam.rotation_euler = (centro - cam.location).to_track_quat("-Z", "Y").to_euler()
     sol = bpy.data.objects.new("sol", bpy.data.lights.new("sol", "SUN"))
     sol.data.energy = random.uniform(1.5, 4)
@@ -179,9 +180,11 @@ while hechas < N_FOTOS and intentos < N_FOTOS * 5:
     escena.camera = cam
 
     # celdas separadas: los dados no se pisan
-    celdas = [(x, y) for x in (-1.2, 0, 1.2) for y in (-1.2, 0, 1.2)]
+    # solo celdas que caben en la foto segun lo cerca que esta la camara
+    radio = dist * 18 / cam.data.lens - 0.55
+    celdas = [(x, y) for x in (-1.2, 0, 1.2) for y in (-1.2, 0, 1.2) if max(abs(x), abs(y)) <= radio or (x, y) == (0, 0)]
     dados = []
-    for x, y in random.sample(celdas, random.randint(1, 6)):
+    for x, y in random.sample(celdas, random.randint(1, min(6, len(celdas)))):
         valor = random.randint(1, 6)
         dados.append((valor, dado(x + random.uniform(-0.15, 0.15), y + random.uniform(-0.15, 0.15), valor)))
     bpy.context.view_layer.update()
