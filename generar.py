@@ -94,7 +94,7 @@ def dado(x, y, valor):
     cubo = objeto(malla_primitiva(bpy.ops.mesh.primitive_cube_add, size=LADO), material(color, random.uniform(0.2, 0.6)))
     borde = cubo.modifiers.new("borde", "BEVEL")
     borde.width, borde.segments = random.uniform(0.03, 0.1), 4
-    punto = malla_primitiva(bpy.ops.mesh.primitive_uv_sphere_add, radius=LADO * 0.09)
+    punto = malla_primitiva(bpy.ops.mesh.primitive_uv_sphere_add, radius=LADO * random.uniform(0.08, 0.11))
     tinta = 0.01 if sum(color) / 3 > 0.3 else 0.95
     negro = material((tinta,) * 3)
     for cara, (normal, _) in CARAS.items():
@@ -105,26 +105,49 @@ def dado(x, y, valor):
             p = objeto(punto.copy(), negro)
             p.parent = cubo
             p.location = (n * 0.5 + u * a + v * b) * LADO
-            p.scale = [0.3 if c else 1 for c in normal]
+            p.scale = [0.12 if c else 1 for c in normal]
     rx, ry, _ = CARAS[valor][1]
     cubo.rotation_euler = (rx, ry, random.uniform(0, 2 * math.pi))
     cubo.location = (x, y, LADO / 2)
     return cubo
 
 
-def caja_yolo(escena, cam, cubo):
-    pts = [world_to_camera_view(escena, cam, cubo.matrix_world @ v.co) for v in cubo.data.vertices]
+def esquinas_cara_arriba(cubo, valor):
+    n = Vector(CARAS[valor][0])
+    u = Vector((n.z, n.x, n.y))
+    v = n.cross(u)
+    return [cubo.matrix_world @ ((n * 0.5 + u * a * 0.5 + v * b * 0.5) * LADO) for a in (-1, 1) for b in (-1, 1)]
+
+
+def caja_yolo(escena, cam, cubo, valor):
+    """Caja solo de la cara de arriba. None si se sale de la foto."""
+    pts = [world_to_camera_view(escena, cam, p) for p in esquinas_cara_arriba(cubo, valor)]
     xs, ys = [p.x for p in pts], [1 - p.y for p in pts]
     if min(xs) < 0 or max(xs) > 1 or min(ys) < 0 or max(ys) > 1:
-        return None  # dado cortado por el borde de la foto
+        return None
     return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys))
+
+
+def visible(escena, cam, cubo, valor):
+    """True si se ve entera la cara de arriba (ningun otro dado la tapa)."""
+    c = esquinas_cara_arriba(cubo, valor)
+    centro = sum(c, Vector()) / 4
+    grafo = bpy.context.evaluated_depsgraph_get()
+    for p in [centro] + [centro + (q - centro) * 0.5 for q in c]:
+        p = p + Vector((0, 0, 0.01))
+        ok, _, _, _, obj, _ = escena.ray_cast(grafo, cam.location, (p - cam.location).normalized())
+        if not (ok and (obj.name == cubo.name or (obj.parent is not None and obj.parent.name == cubo.name))):
+            return False
+    return True
 
 
 (OUT / "images").mkdir(parents=True, exist_ok=True)
 (OUT / "labels").mkdir(parents=True, exist_ok=True)
-saltadas = 0
+saltadas = hechas = intentos = 0
 
-for i in range(N_FOTOS):
+while hechas < N_FOTOS and intentos < N_FOTOS * 5:
+    intentos += 1
+    i = hechas
     bpy.ops.wm.read_factory_settings(use_empty=True)
     escena = bpy.context.scene
     escena.render.resolution_x = escena.render.resolution_y = 640
@@ -141,7 +164,8 @@ for i in range(N_FOTOS):
 
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     cam.data.lens = random.uniform(35, 55)
-    elev = math.radians(random.uniform(35, 88))  # 90 = justo desde arriba
+    # 25 = bajo, 90 = justo desde arriba; 40% de fotos bajas
+    elev = math.radians(random.uniform(25, 45) if random.random() < 0.4 else random.uniform(45, 88))
     azim = random.uniform(0, 2 * math.pi)
     centro = Vector((0, 0, 0.3))
     cam.location = centro + Vector((math.cos(elev) * math.cos(azim), math.cos(elev) * math.sin(azim),
@@ -162,8 +186,8 @@ for i in range(N_FOTOS):
         dados.append((valor, dado(x + random.uniform(-0.15, 0.15), y + random.uniform(-0.15, 0.15), valor)))
     bpy.context.view_layer.update()
 
-    cajas = [caja_yolo(escena, cam, d) for _, d in dados]
-    if None in cajas:
+    cajas = [caja_yolo(escena, cam, d, v) for v, d in dados]
+    if None in cajas or not all(visible(escena, cam, d, v) for v, d in dados):
         saltadas += 1
         continue
 
@@ -180,5 +204,6 @@ for i in range(N_FOTOS):
     lineas = [f"{v - 1} " + " ".join(f"{c:.6f}" for c in caja) for (v, _), caja in zip(dados, cajas)]
     (OUT / "labels" / f"{i:05d}.txt").write_text("\n".join(lineas) + "\n")
     bpy.ops.render.render(write_still=True)
+    hechas += 1
 
-print(f"FOTOS_SALTADAS {saltadas} de {N_FOTOS}")
+print(f"FOTOS_SALTADAS {saltadas} HECHAS {hechas} INTENTOS {intentos}")
