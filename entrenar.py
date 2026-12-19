@@ -1,5 +1,6 @@
 """Separa fotos en entrenar/probar (80/20) y entrena YOLO."""
 import random
+import sys
 from pathlib import Path
 
 from ultralytics import YOLO
@@ -21,7 +22,11 @@ def main():
         f'path: "{OUT.as_posix()}"\ntrain: train.txt\nval: val.txt\nnames: ["1", "2", "3", "4", "5", "6"]\n',
         encoding="utf-8",
     )
-    YOLO("yolo26n.pt").train(data=str(datos), epochs=50, imgsz=640, batch=16, device=0,
+    # uso: python entrenar.py [modelo] [epocas] [lote]   ->   python entrenar.py yolo26s.pt 100 8
+    modelo = sys.argv[1] if len(sys.argv) > 1 else "yolo26n.pt"
+    epocas = int(sys.argv[2]) if len(sys.argv) > 2 else 50
+    lote = int(sys.argv[3]) if len(sys.argv) > 3 else 16
+    YOLO(modelo).train(data=str(datos), epochs=epocas, imgsz=640, batch=lote, device=0,
                              project=str(RAIZ / "runs"), name="dados")
 
 
