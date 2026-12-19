@@ -230,3 +230,5 @@ output/
 runs/
 *.pt
 .venv/
+reales/
+output_prueba/

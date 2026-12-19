@@ -1,9 +1,11 @@
 """Crea output/ver.html: fotos con sus cajas y numero, para revisar etiquetas."""
+import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parent / "output"
+OUT = Path(__file__).resolve().parent / (sys.argv[-1] if sys.argv[-1].startswith("output") else "output")
 html = []
-for img in sorted((OUT / "images").glob("*.png")):
+fotos = sorted((OUT / "images").glob("*.png"))
+for img in fotos[:: max(1, len(fotos) // 20)]:
     svg = f'<image href="images/{img.name}" width="640" height="640"/>'
     for linea in (OUT / "labels" / f"{img.stem}.txt").read_text().split("\n"):
         if not linea:
