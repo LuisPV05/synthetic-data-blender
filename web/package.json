@@ -1,0 +1,14 @@
+{
+  "name": "dados-web",
+  "private": true,
+  "type": "module",
+  "description": "Demo web: lee dados en una foto con el modelo ONNX, todo en el navegador",
+  "scripts": {
+    "test": "node tests/test.mjs"
+  },
+  "devDependencies": {
+    "onnxruntime-node": "^1.31.1",
+    "onnxruntime-web": "^1.31.1",
+    "pngjs": "^7.0.0"
+  }
+}

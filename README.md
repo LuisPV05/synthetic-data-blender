@@ -78,6 +78,18 @@ python evaluar_reales.py runs/dados/weights/best.pt
 
 Each training run saves to a new folder (`runs/dados`, `runs/dados-2`, ...). Training took about 15 minutes for YOLO26n (50 epochs) and 45 to 56 minutes for YOLO26s (100 epochs).
 
+## Web demo (GitHub Pages)
+
+The trained model also runs in the browser, with no server. `web/` is a small page that loads the model (ONNX, 38 MB) with ONNX Runtime Web and reads the dice in a photo you choose. The photo never leaves your device.
+
+- `exportar_web.py` exports a trained model to `web/modelo/dados.onnx` and records what it should read in 4 example images.
+- `web/tests/test.mjs` checks that the JavaScript gives the same readings as Python on those images, with ONNX Runtime for Node and with the WebAssembly engine that browsers use.
+- `.github/workflows/web.yml` runs the tests on every push to `main` and, only if they pass, publishes the page with GitHub Pages. To turn it on once: Settings, Pages, Source: GitHub Actions.
+
+On the 15 real photos the web version reads 60 of 70 dice, against 62 with the Python pipeline. The small gap comes from how each side resizes the photo before the model sees it.
+
+To update the page after training a new model: `python exportar_web.py runs/<run>/weights/best.pt`, then commit `web/modelo` and `web/tests`. To run the tests yourself: `cd web && npm ci && npm test`.
+
 ## Files
 
 | File | What it does |
@@ -86,8 +98,11 @@ Each training run saves to a new folder (`runs/dados`, `runs/dados-2`, ...). Tra
 | `ver_cajas.py` | Draws the labels over the images in a web page |
 | `entrenar.py` | Splits the data and trains YOLO |
 | `evaluar_reales.py` | Scores models on real photos |
+| `lector.py` | Turns the model's boxes into dice numbers (shared by the scripts) |
+| `exportar_web.py` | Exports the model to ONNX and prepares the web tests |
+| `web/` | The browser demo and its tests |
 | `docs/examples.jpg` | Example of the generated data |
 
 ## License
 
-MIT
+The code in this repository is MIT. The trained models come from Ultralytics YOLO, which is licensed AGPL-3.0, so the model files and the web demo that serves them carry those terms. Check them before reusing.

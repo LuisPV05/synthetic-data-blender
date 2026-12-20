@@ -10,6 +10,8 @@ from pathlib import Path
 
 from ultralytics import YOLO
 
+from lector import leer
+
 CARPETA = Path(__file__).resolve().parent / "reales"
 # inicio del nombre de la foto -> numeros reales de sus dados
 DESARROLLO = {
@@ -44,23 +46,6 @@ def foto_y_verdad():
         yield foto, Counter(VERDAD[clave]), "desarrollo" if clave in DESARROLLO else "nuevas"
 
 
-def iou(a, b):
-    ix = max(0, min(a[2], b[2]) - max(a[0], b[0]))
-    iy = max(0, min(a[3], b[3]) - max(a[1], b[1]))
-    inter = ix * iy
-    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
-    return inter / union if union else 0
-
-
-def caras_sin_repetir(cajas):
-    """cajas: lista de (conf, caja). Quita las que se pisan, se queda con la de mas confianza."""
-    elegidas = []
-    for conf, caja in sorted(cajas, reverse=True):
-        if all(iou(caja, e) < 0.5 for e in elegidas):
-            elegidas.append(caja)
-    return elegidas
-
-
 def main():
     pares = list(foto_y_verdad())
     assert len(pares) == len(VERDAD), f"faltan fotos en reales: {len(pares)} de {len(VERDAD)}"
@@ -72,19 +57,13 @@ def main():
         for foto, verdad, grupo in pares:
             r = m.predict(str(foto), conf=0.25, verbose=False, device="cpu")[0]
             filas = list(zip(r.boxes.cls.tolist(), r.boxes.conf.tolist(), r.boxes.xyxy.tolist()))
-            caras = [(c, p, b) for c, p, b in filas if int(c) < 6 and p >= 0.4]
-            pred = Counter(int(c) + 1 for c, _, _ in caras)
+            pred, conteo = leer(filas)
             ok = sum((pred & verdad).values())
             falsos += sum(pred.values()) - ok
             exactas += pred == verdad
             g["clase"][grupo]["bien"] += ok
             g["clase"][grupo]["dados"] += sum(verdad.values())
             if tiene_puntos:
-                puntos = [b for c, _, b in filas if int(c) == 6]
-                conteo = Counter()
-                for caja in caras_sin_repetir([(p, b) for _, p, b in caras]):
-                    n = sum(caja[0] <= (q[0] + q[2]) / 2 <= caja[2] and caja[1] <= (q[1] + q[3]) / 2 <= caja[3] for q in puntos)
-                    conteo[min(max(n, 1), 6)] += 1
                 g["puntos"][grupo]["bien"] += sum((conteo & verdad).values())
                 g["puntos"][grupo]["dados"] += sum(verdad.values())
                 exactas_p += conteo == verdad

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dice reader</title>
+  <meta name="description" content="Reads the number on top of dice in a photo. A neural network trained only on Blender renders, running in your browser.">
+  <link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+  <main>
+    <h1>Dice reader</h1>
+    <p class="sub">Choose a photo of dice. A small neural network runs <strong>in your browser</strong> (the photo never leaves your device) and reads the number on top of each die. It was trained only on images rendered in Blender.</p>
+
+    <p id="estado" class="estado" role="status">Loading the model (38 MB)&hellip;</p>
+
+    <div class="controles">
+      <label class="boton" for="archivo">Choose a photo</label>
+      <input id="archivo" type="file" accept="image/*" hidden>
+      <span class="o">or try an example:</span>
+      <div id="ejemplos">
+        <button type="button" data-src="ejemplos/ejemplo-1.png"><img src="ejemplos/ejemplo-1.png" alt="Example 1" width="64" height="64"></button>
+        <button type="button" data-src="ejemplos/ejemplo-2.png"><img src="ejemplos/ejemplo-2.png" alt="Example 2" width="64" height="64"></button>
+        <button type="button" data-src="ejemplos/ejemplo-3.png"><img src="ejemplos/ejemplo-3.png" alt="Example 3" width="64" height="64"></button>
+        <button type="button" data-src="ejemplos/ejemplo-4.png"><img src="ejemplos/ejemplo-4.png" alt="Example 4" width="64" height="64"></button>
+      </div>
+    </div>
+
+    <canvas id="lienzo" hidden></canvas>
+    <p id="resultado" aria-live="polite"></p>
+
+    <section class="avisos">
+      <h2>Read this before trusting it</h2>
+      <ul>
+        <li>The examples above are <strong>rendered images</strong>, which are easy for it. With real photos it makes mistakes.</li>
+        <li>It works best with light dice lying on a table, photographed from above or from the side. Dark dice, stacked dice and dice that are partly hidden were never in its training data.</li>
+        <li>Green boxes mark the top face of each die and the yellow dots are the pips it counted. The number is the count.</li>
+        <li>The README has the real accuracy numbers and what still fails.</li>
+      </ul>
+    </section>
+
+    <footer>
+      <a href="https://github.com/LuisPV05/synthetic-data-blender">Source code and write-up on GitHub</a>
+      &middot; Model trained with Ultralytics YOLO (AGPL-3.0) &middot; runs with ONNX Runtime Web
+    </footer>
+  </main>
+  <script src="ort/ort.wasm.min.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

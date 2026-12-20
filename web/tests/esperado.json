@@ -1,0 +1,56 @@
+[
+  {
+    "archivo": "ejemplo-1.png",
+    "filas": 23,
+    "clase": [
+      3,
+      3,
+      3,
+      4,
+      5
+    ],
+    "puntos": [
+      3,
+      3,
+      3,
+      4,
+      5
+    ]
+  },
+  {
+    "archivo": "ejemplo-2.png",
+    "filas": 5,
+    "clase": [
+      1,
+      2
+    ],
+    "puntos": [
+      1,
+      2
+    ]
+  },
+  {
+    "archivo": "ejemplo-3.png",
+    "filas": 10,
+    "clase": [
+      1,
+      2,
+      4
+    ],
+    "puntos": [
+      1,
+      2,
+      4
+    ]
+  },
+  {
+    "archivo": "ejemplo-4.png",
+    "filas": 3,
+    "clase": [
+      2
+    ],
+    "puntos": [
+      2
+    ]
+  }
+]

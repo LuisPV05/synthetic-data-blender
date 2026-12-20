@@ -1,0 +1,61 @@
+name: Test and publish the web demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  actions: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install
+        run: npm ci
+        working-directory: web
+
+      # Reads the example images with the ONNX model in JavaScript and checks the result matches Python.
+      # If this fails, nothing is published.
+      - name: Test
+        run: npm test
+        working-directory: web
+
+      - name: Assemble the site
+        run: |
+          mkdir -p site/ort
+          cp web/index.html web/app.js web/lector.js web/estilo.css site/
+          cp -r web/modelo web/ejemplos site/
+          cp web/node_modules/onnxruntime-web/dist/ort.wasm.min.js site/ort/
+          cp web/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.mjs site/ort/
+          cp web/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.wasm site/ort/
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

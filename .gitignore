@@ -232,3 +232,4 @@ runs/
 .venv/
 reales/
 output_prueba/
+node_modules/
