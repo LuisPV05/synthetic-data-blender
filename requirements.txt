@@ -1,0 +1,2 @@
+# Install PyTorch first: https://pytorch.org/get-started/locally/
+ultralytics
