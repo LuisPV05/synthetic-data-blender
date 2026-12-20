@@ -1,4 +1,4 @@
-"""Fotos sinteticas de dados + etiquetas YOLO. Clase 0..5 = cara arriba 1..6.
+"""Fotos sinteticas de dados + etiquetas YOLO. Clase 0..5 = cara arriba 1..6; clase 6 = cada punto de la cara de arriba.
 Uso: blender --background --python generar.py -- 1000   (menos de 100 va a output_prueba)"""
 import math
 import random
@@ -97,6 +97,7 @@ def dado(x, y, valor):
     punto = malla_primitiva(bpy.ops.mesh.primitive_uv_sphere_add, radius=LADO * random.uniform(0.08, 0.11))
     tinta = 0.01 if sum(color) / 3 > 0.3 else 0.95
     negro = material((tinta,) * 3)
+    pips_arriba = []
     for cara, (normal, _) in CARAS.items():
         n = Vector(normal)
         u = Vector((n.z, n.x, n.y))
@@ -106,10 +107,12 @@ def dado(x, y, valor):
             p.parent = cubo
             p.location = (n * 0.5 + u * a + v * b) * LADO
             p.scale = [0.12 if c else 1 for c in normal]
+            if cara == valor:
+                pips_arriba.append(p)
     rx, ry, _ = CARAS[valor][1]
     cubo.rotation_euler = (rx, ry, random.uniform(0, 2 * math.pi))
     cubo.location = (x, y, LADO / 2)
-    return cubo
+    return cubo, pips_arriba
 
 
 def esquinas_cara_arriba(cubo, valor):
@@ -125,6 +128,12 @@ def caja_yolo(escena, cam, cubo, valor):
     xs, ys = [p.x for p in pts], [1 - p.y for p in pts]
     if min(xs) < 0 or max(xs) > 1 or min(ys) < 0 or max(ys) > 1:
         return None
+    return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys))
+
+
+def caja_objeto(escena, cam, obj):
+    pts = [world_to_camera_view(escena, cam, obj.matrix_world @ Vector(c)) for c in obj.bound_box]
+    xs, ys = [p.x for p in pts], [1 - p.y for p in pts]
     return ((min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, max(xs) - min(xs), max(ys) - min(ys))
 
 
@@ -186,11 +195,12 @@ while hechas < N_FOTOS and intentos < N_FOTOS * 5:
     dados = []
     for x, y in random.sample(celdas, random.randint(1, min(6, len(celdas)))):
         valor = random.randint(1, 6)
-        dados.append((valor, dado(x + random.uniform(-0.15, 0.15), y + random.uniform(-0.15, 0.15), valor)))
+        cubo, pips = dado(x + random.uniform(-0.15, 0.15), y + random.uniform(-0.15, 0.15), valor)
+        dados.append((valor, cubo, pips))
     bpy.context.view_layer.update()
 
-    cajas = [caja_yolo(escena, cam, d, v) for v, d in dados]
-    if None in cajas or not all(visible(escena, cam, d, v) for v, d in dados):
+    cajas = [caja_yolo(escena, cam, d, v) for v, d, _ in dados]
+    if None in cajas or not all(visible(escena, cam, d, v) for v, d, _ in dados):
         saltadas += 1
         continue
 
@@ -204,7 +214,9 @@ while hechas < N_FOTOS and intentos < N_FOTOS * 5:
     escena.cycles.device = "GPU" if any(d.use for d in gpu.devices) else "CPU"
     escena.render.filepath = str(OUT / "images" / f"{i:05d}.png")
 
-    lineas = [f"{v - 1} " + " ".join(f"{c:.6f}" for c in caja) for (v, _), caja in zip(dados, cajas)]
+    lineas = [f"{v - 1} " + " ".join(f"{c:.6f}" for c in caja) for (v, _, _), caja in zip(dados, cajas)]
+    for _, _, pips in dados:  # un punto = clase 6
+        lineas += ["6 " + " ".join(f"{c:.6f}" for c in caja_objeto(escena, cam, p)) for p in pips]
     (OUT / "labels" / f"{i:05d}.txt").write_text("\n".join(lineas) + "\n")
     bpy.ops.render.render(write_still=True)
     hechas += 1

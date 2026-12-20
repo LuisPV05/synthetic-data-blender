@@ -19,7 +19,7 @@ def main():
 
     datos = OUT / "data.yaml"
     datos.write_text(
-        f'path: "{OUT.as_posix()}"\ntrain: train.txt\nval: val.txt\nnames: ["1", "2", "3", "4", "5", "6"]\n',
+        f'path: "{OUT.as_posix()}"\ntrain: train.txt\nval: val.txt\nnames: ["1", "2", "3", "4", "5", "6", "punto"]\n',
         encoding="utf-8",
     )
     # uso: python entrenar.py [modelo] [epocas] [lote]   ->   python entrenar.py yolo26s.pt 100 8

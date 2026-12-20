@@ -1,10 +1,10 @@
 # Synthetic dice data with Blender
 
-Train an object detector to **read the number on top of a die** using only images that Blender renders by itself. No image was labelled by hand: the generator knows where every die is and which face is up, so it writes the labels at the same time.
+Train an object detector to **read the number on top of a die** using only images that Blender renders by itself. No image was labelled by hand: the generator knows where every die and every pip is, and which face is up, so it writes the labels at the same time.
 
 ![Synthetic training samples](docs/examples.jpg)
 
-*Four rendered training images. The green boxes and numbers come from the generator.*
+*Four rendered training images. Green boxes and numbers: the top face of each die. Yellow boxes: each pip on a top face. All of it comes from the generator.*
 
 ## Result
 
@@ -19,33 +19,38 @@ The photos come in two groups, because I looked at the first 8 while deciding wh
 | v3 | Camera as low as 15 degrees, photos where a die is hidden are discarded | 18 (44%) | 17 (59%) | 35 (50%) |
 | v4 | Box only around the top face, flat pips, camera 25-88 degrees | 21 (51%) | 14 (48%) | 35 (50%) |
 | v5 | Dice closer to the camera (bigger in the image) | 25 (61%) | 16 (55%) | 41 (59%) |
-| v6 | Same data as v5, bigger model (YOLO26s) and 100 epochs | 27 (66%) | **19 (66%)** | **46 (66%)** |
+| v6 | Same data as v5, bigger model (YOLO26s) and 100 epochs | 27 (66%) | 19 (66%) | 46 (66%) |
+| v7 | **Every pip on the top face is also labelled.** Read the face class... | 30 (73%) | 24 (83%) | 54 (77%) |
+| v7 | ...or **count the pips inside each face box** | **37 (90%)** | **25 (86%)** | **62 (89%)** |
 
-The best version reads **46 of 70 dice** correctly, and it gets every die right in only **1 of 15 photos**. See [Limitations](#limitations) before trusting these numbers.
+The best version reads **62 of 70 dice** correctly and gets **every die right in 9 of 15 photos**. See [Limitations](#limitations) before trusting these numbers.
 
-**How the score works.** For each photo, the numbers the model predicts (confidence 0.4 or higher) are compared with the true numbers as a set. Positions are not checked, so the score is a bit generous.
+**How the score works.** For each photo, the numbers the model predicts are compared with the true numbers as a set. Positions are not checked, so the score is a bit generous. Faces count at confidence 0.4 or higher and pips at 0.25 or higher. I chose both thresholds before seeing any v7 result and did not tune them on the test photos.
 
 ## What I learned
 
-1. **A near-perfect validation score proves nothing about real photos.** Every version scored an mAP50-95 between 0.98 and 0.997 on rendered validation images, while real-photo accuracy ranged from 37% to 66%. The gap between rendered and real images is the actual problem.
-2. **Each change helped a little on average, but I cannot tell which ones matter.** Putting the box only on the top face (v3 to v4) improved the first 8 photos (18 to 21 dice) and made the new 7 worse (17 to 14). Bringing the dice closer (v4 to v5) helped both groups (21 to 25 and 14 to 16). With this little test data, one or two dice are noise.
-3. **Keep a test set you do not look at.** Comparing the two groups showed that the gains on the first 8 photos were larger than on the new 7, which is what you would expect if my changes were partly tuned to the photos I kept looking at.
-4. **Check labels with your eyes.** I once computed the boxes before setting the render resolution, which put them in the wrong place. `ver_cajas.py` makes a page that draws the boxes over the images, and that is how the bug showed up before a full dataset was rendered.
+1. **Find where the error is before changing anything.** Counting the boxes on the real photos showed that v6 found 68 of the 70 dice. Finding the dice was solved, and the problem was reading the top face: the model kept answering 6 when the true value was 3, 4 or 5.
+2. **Teach the model what a pip is, not what a 6 looks like.** Blender knows where every pip on the top face is, so the generator labels them for free. Counting the pips inside each face box took the score from 66% (v6) to 89%, and even reading the face class directly improved to 77%. This was the biggest jump of the project, bigger than all the camera, light and table changes together.
+3. **A near-perfect validation score proves nothing about real photos.** Every version scored an mAP50-95 between 0.98 and 0.997 on rendered validation images, while real-photo accuracy ranged from 37% to 89%. The gap between rendered and real images is the actual problem.
+4. **Small changes were inconclusive.** Putting the box only on the top face (v3 to v4) improved the first 8 photos (18 to 21 dice) and made the new 7 worse (17 to 14). With this little test data, one or two dice are noise.
+5. **Keep a test set you do not look at.** Until v6 the gains on the first 8 photos were larger than on the new 7, which is what you would expect if my changes were partly tuned to the photos I kept looking at.
+6. **Check the labels, and let the data check itself.** I once computed the boxes before setting the render resolution, which put them in the wrong place. `ver_cajas.py` makes a page that draws the boxes over the images, and that is how the bug showed up. For the pip labels I also check automatically that the number of pip boxes in each image equals the sum of the top-face values.
 
 ## Limitations
 
-- **Tiny test set.** 70 dice in 15 photos, and only 29 dice in the clean group. One die is about 3.4 points there, and the statistical error is around 9 points. Differences of a few dice between versions are not reliable. Only the overall trend (roughly 40-50% to 66%) is believable.
-- **The score ignores positions** (see above), so it can only overestimate.
+- **Small test set.** 70 dice in 15 photos, and only 29 dice in the clean group. One die is 3.4 points in the clean group, and the statistical error is roughly 4 to 7 points. Differences of a few dice between versions are not reliable.
+- **The score ignores positions** (see above), so it can only overestimate. When no pip is found inside a face box, it counts as a 1, which can also give a lucky match.
+- **What still fails.** Of the dice that are wrong, 3 are not detected at all and the rest are off by one or more pips. Only 9 of 15 photos are fully right.
 - **The real photos are not in this repo.** They are stock photos with watermarks. To reproduce the evaluation, put your own photos in `reales/` and edit the `DESARROLLO` and `NUEVAS` dictionaries in `evaluar_reales.py` (start of the file name to list of dice numbers).
 - **Rendered dice are simple.** One cube shape, pips are flat black discs instead of dimples, dice only lie flat on a table (never stacked), 1 to 6 dice per image, camera at 25 degrees or higher.
-- **Rendered dice are probably still a bit small.** In the final dataset the median top face is 12% of the image width (10th to 90th percentile: 8% to 19%), against roughly 10-30% in the real photos by my estimate.
+- **Rendered dice are probably still a bit small.** In the dataset the median top face is about 12% of the image width, against roughly 10-30% in the real photos by my estimate.
 - Single run per version, no augmentation tuning.
 
 ## How it works
 
-1. `generar.py` builds a random scene in Blender for each image: table (procedural wood or plain colour), light, camera angle, lens and distance, and 1 to 6 dice with random colours and a random face up. It renders it with Cycles at 640x640 and saves a YOLO label for the top face of each die. Images where a die is cut by the frame or its top face is hidden are discarded and redone.
-2. `entrenar.py` splits the images 80/20 and trains a YOLO detector. There are 6 classes, one per face value.
-3. `evaluar_reales.py` scores one or more trained models on real photos.
+1. `generar.py` builds a random scene in Blender for each image: table (procedural wood or plain colour), light, camera angle, lens and distance, and 1 to 6 dice with random colours and a random face up. It renders it with Cycles at 640x640 and saves YOLO labels: one box per top face (classes 1 to 6) and one box per pip on a top face (class 7, "punto"). Images where a die is cut by the frame or its top face is hidden are discarded and redone.
+2. `entrenar.py` splits the images 80/20 and trains a YOLO detector with 7 classes.
+3. `evaluar_reales.py` scores one or more trained models on real photos. It prints two lines per model: `[clase]`, the face class the model predicts, and `[puntos]`, the number of pips found inside each face box.
 4. `ver_cajas.py` writes `ver.html`, a page that shows 20 images with their boxes, to check the labels.
 
 ## Quick start
@@ -60,19 +65,18 @@ blender --background --python generar.py -- 1000
 # 2. Look at the labels: open output/ver.html in a browser
 blender --background --python ver_cajas.py -- output
 
-# 3. Train (the first run uses the small model, 50 epochs, batch 16)
+# 3. Train
 python -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126
 pip install ultralytics
-python entrenar.py
-python entrenar.py yolo26s.pt 100 8     # bigger model: model, epochs, batch
+python entrenar.py yolo26s.pt 100 8     # model, epochs, batch (default: yolo26n.pt 50 16)
 
 # 4. Score on your own photos
 python evaluar_reales.py runs/dados/weights/best.pt
 ```
 
-Each training run saves to a new folder (`runs/dados`, `runs/dados-2`, ...). Training took about 15 minutes for YOLO26n (50 epochs) and 45 minutes for YOLO26s (100 epochs).
+Each training run saves to a new folder (`runs/dados`, `runs/dados-2`, ...). Training took about 15 minutes for YOLO26n (50 epochs) and 45 to 56 minutes for YOLO26s (100 epochs).
 
 ## Files
 
