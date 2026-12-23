@@ -1,5 +1,7 @@
 # Synthetic dice data with Blender
 
+[Web](https://luispv05.github.io/synthetic-data-blender)
+
 Train an object detector to **read the number on top of a die** using only images that Blender renders by itself. No image was labelled by hand: the generator knows where every die and every pip is, and which face is up, so it writes the labels at the same time.
 
 ![Synthetic training samples](docs/examples.jpg)
