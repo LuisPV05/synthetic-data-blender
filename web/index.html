@@ -5,34 +5,68 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Dice reader</title>
   <meta name="description" content="Reads the number on top of dice in a photo. A neural network trained only on Blender renders, running in your browser.">
+  <meta name="theme-color" content="#15803d">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Dice reader">
+  <meta property="og:description" content="Reads the number on top of dice in a photo. A neural network trained only on Blender renders, running in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='2' width='28' height='28' rx='7' fill='%2315803d'/%3E%3Cg fill='white'%3E%3Ccircle cx='10.5' cy='10.5' r='2.4'/%3E%3Ccircle cx='21.5' cy='10.5' r='2.4'/%3E%3Ccircle cx='16' cy='16' r='2.4'/%3E%3Ccircle cx='10.5' cy='21.5' r='2.4'/%3E%3Ccircle cx='21.5' cy='21.5' r='2.4'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="stylesheet" href="estilo.css">
 </head>
-<body>
+<body data-estado="cargando">
   <main>
-    <h1>Dice reader</h1>
-    <p class="sub">Choose a photo of dice. A small neural network runs <strong>in your browser</strong> (the photo never leaves your device) and reads the number on top of each die. It was trained only on images rendered in Blender.</p>
+    <header class="cabecera">
+      <h1>Dice reader</h1>
+      <p class="sub">Choose a photo of dice. A small neural network runs <strong>in your browser</strong> (the photo never leaves your device) and reads the number on top of each die. It was trained only on images rendered in Blender.</p>
+    </header>
 
-    <p id="estado" class="estado" role="status">Loading the model (38 MB)&hellip;</p>
+    <noscript><p class="error">This page needs JavaScript to run the model in your browser.</p></noscript>
 
-    <div class="controles">
-      <label class="boton" for="archivo">Choose a photo</label>
-      <input id="archivo" type="file" accept="image/*" hidden>
-      <span class="o">or try an example:</span>
-      <div id="ejemplos">
-        <button type="button" data-src="ejemplos/ejemplo-1.png"><img src="ejemplos/ejemplo-1.png" alt="Example 1" width="64" height="64"></button>
-        <button type="button" data-src="ejemplos/ejemplo-2.png"><img src="ejemplos/ejemplo-2.png" alt="Example 2" width="64" height="64"></button>
-        <button type="button" data-src="ejemplos/ejemplo-3.png"><img src="ejemplos/ejemplo-3.png" alt="Example 3" width="64" height="64"></button>
-        <button type="button" data-src="ejemplos/ejemplo-4.png"><img src="ejemplos/ejemplo-4.png" alt="Example 4" width="64" height="64"></button>
+    <div class="app">
+      <section class="acciones" aria-label="Photo">
+        <button id="elegir" type="button" class="primario">Choose a photo</button>
+        <input id="archivo" type="file" accept="image/*" hidden>
+        <p class="pista">or drop one on the image</p>
+
+        <div role="group" aria-labelledby="ejemplos-t">
+          <p id="ejemplos-t" class="etiqueta">or try an example</p>
+          <div class="miniaturas">
+            <button type="button" data-src="ejemplos/ejemplo-1.png" aria-pressed="false"><img src="ejemplos/ejemplo-1.png" alt="Rendered example 1" width="96" height="96"></button>
+            <button type="button" data-src="ejemplos/ejemplo-2.png" aria-pressed="false"><img src="ejemplos/ejemplo-2.png" alt="Rendered example 2" width="96" height="96"></button>
+            <button type="button" data-src="ejemplos/ejemplo-3.png" aria-pressed="false"><img src="ejemplos/ejemplo-3.png" alt="Rendered example 3" width="96" height="96"></button>
+            <button type="button" data-src="ejemplos/ejemplo-4.png" aria-pressed="false"><img src="ejemplos/ejemplo-4.png" alt="Rendered example 4" width="96" height="96"></button>
+          </div>
+        </div>
+      </section>
+
+      <div id="escena" class="escena">
+        <canvas id="lienzo" hidden role="img" aria-label="The photo with a box and a number on each die"></canvas>
+        <div id="vacio" class="vacio">
+          <svg class="icono" viewBox="0 0 48 48" width="56" height="56" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+            <rect x="6" y="6" width="36" height="36" rx="9"/>
+            <g fill="currentColor" stroke="none"><circle cx="16" cy="16" r="2.6"/><circle cx="32" cy="16" r="2.6"/><circle cx="24" cy="24" r="2.6"/><circle cx="16" cy="32" r="2.6"/><circle cx="32" cy="32" r="2.6"/></g>
+          </svg>
+          <p id="vacio-titulo" class="vacio-titulo">Loading the model&hellip;</p>
+          <div id="barra" class="barra indeterminada" role="progressbar" aria-labelledby="vacio-titulo" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+          <p id="vacio-detalle" class="vacio-detalle"></p>
+          <button id="vacio-accion" type="button" class="secundario" hidden>Reload the page</button>
+        </div>
+        <div class="leyendo" aria-hidden="true"></div>
       </div>
-    </div>
 
-    <canvas id="lienzo" hidden></canvas>
-    <p id="resultado" aria-live="polite"></p>
+      <section class="resultado" aria-labelledby="resultado-t">
+        <h2 id="resultado-t">Result</h2>
+        <p id="resultado-vacio" class="nota">Choose a photo, or drop one on the image. The dice it finds show up here.</p>
+        <div id="caras" class="caras"></div>
+        <p id="resumen" class="resumen" aria-live="polite"></p>
+        <p id="nota" class="nota"></p>
+        <p id="error" class="error" role="alert" hidden></p>
+      </section>
+    </div>
 
     <section class="avisos">
       <h2>Read this before trusting it</h2>
       <ul>
-        <li>The examples above are <strong>rendered images</strong>, which are easy for it. With real photos it makes mistakes.</li>
+        <li>The examples are <strong>rendered images</strong>, which are easy for it. With real photos it makes mistakes.</li>
         <li>It works best with light dice lying on a table, photographed from above or from the side. Dark dice, stacked dice and dice that are partly hidden were never in its training data.</li>
         <li>Green boxes mark the top face of each die and the yellow dots are the pips it counted. The number is the count.</li>
         <li>The README has the real accuracy numbers and what still fails.</li>
@@ -41,7 +75,8 @@
 
     <footer>
       <a href="https://github.com/LuisPV05/synthetic-data-blender">Source code and write-up on GitHub</a>
-      &middot; Model trained with Ultralytics YOLO (AGPL-3.0) &middot; runs with ONNX Runtime Web
+      <span>Model trained with Ultralytics YOLO (AGPL-3.0)</span>
+      <span>Runs with ONNX Runtime Web</span>
     </footer>
   </main>
   <script src="ort/ort.wasm.min.js"></script>
